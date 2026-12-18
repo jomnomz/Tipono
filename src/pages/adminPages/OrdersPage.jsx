@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Button } from "@/components/ui/button";
+import SearchBox from "@/components/SearchBox.jsx"
 import { cn } from "@/lib/utils";
+
+
 const API_URL = import.meta.env.VITE_API_URL
 
 function OrdersPage() {
@@ -8,6 +11,20 @@ function OrdersPage() {
     const [error, setError] = useState(null)
     const [loading, setLoading] = useState(true)
     const [isActiveOrder, setIsActiveOrder] = useState(true)
+    const [query, setQuery] = useState("");
+    const q = query.trim().toLowerCase();
+
+    const visibleOrders = orders.filter(order => isActiveOrder ? 
+        order.files.some(file => !file.done) : 
+        order.files.every(file => file.done) 
+    )
+
+    const filteredOrders = visibleOrders.filter(
+    (order) =>
+        !q ||
+        order.uniqueSubmitCode.toLowerCase().includes(q) ||
+        order.files.some((file) => file.fileName.toLowerCase().includes(q))
+    );
 
     async function loadOrders() {
         try{
@@ -35,7 +52,7 @@ function OrdersPage() {
     
     async function toggleFileDone(order, file, checked){
         try{
-            const res = await fetch(`${API_URL}/order/${order.uniqueSubmitCode}/files/${file.storedName}`, {
+            const res = await fetch(`${API_URL}/fileCheckDone/${order.uniqueSubmitCode}/files/${file.storedName}`, {
                 method: "PATCH",
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({fileDone: checked})
@@ -76,23 +93,33 @@ function OrdersPage() {
         }
     }
 
-    const visibleOrders = orders.filter(order => isActiveOrder ? 
-        order.files.some(file => !file.done) : 
-        order.files.every(file => file.done) 
-    )
+    async function handlePrint(order, file){
+       const url = `${API_URL}/printFile/${order.uniqueSubmitCode}/files/${file.storedName}`
+       window.open(url, "_blank")
+    }
 
     return(
         <div>
             <div>Orders</div>
+
+            <SearchBox 
+                classname="w-md"
+                items={orders}
+                optionsHidden={false}
+                onQueryChange={setQuery}
+                getKey={(order) => order.uniqueSubmitCode}
+                getLabel={(order) => order.uniqueSubmitCode} // not nescessary since option is hidden
+                getSearchText={(order) => `${order.uniqueSubmitCode}, ${order.files.map(file => file.fileName)}`}
+                placeholder="Search for an Order/File..."
+            />
 
             <div className="flex flex-row gap-2">
                 <Button variant={isActiveOrder ? "default" : "outline"} onClick={() => setIsActiveOrder(true)} >Active</Button>
                 <Button variant={isActiveOrder ? "outline" : "default"}  onClick={() => setIsActiveOrder(false)}>Done</Button>
             </div>
 
-            {visibleOrders.map(order => (
+            {filteredOrders.map(order => (
 
-                
                 <div 
                     key={order.uniqueSubmitCode}
                     className="mt-5 ml-5 border w-sm p-4"
@@ -110,7 +137,9 @@ function OrdersPage() {
                         <div key={file.storedName}>
                             <div className="flex justify-evenly"> 
                                 <span className="truncate inline-block w-50">{file.fileName} </span>
-                                <Button >P</Button>
+                                <Button 
+                                    onClick={() => handlePrint(order, file)}
+                                >P</Button>
                                 <Button >D</Button>
                                 <input 
                                     type="checkbox"

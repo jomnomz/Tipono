@@ -1,6 +1,7 @@
 import express from "express"
 import cors from "cors"
 import multer from "multer"
+import path from "path"
 import { randomInt } from "crypto"
 
 
@@ -19,6 +20,7 @@ const port = process.env.PORT || 8080
 
 
 const upload = multer({dest: "uploads/"})
+const uploadsDir = path.resolve("uploads")
 
 const orders = []
 
@@ -93,7 +95,7 @@ app.post("/upload", upload.array("files"), (req, res) => {
     })
 })
 
-app.patch("/order/:submitCode/files/:storedName",(req,res) => {
+app.patch("/fileCheckDone/:submitCode/files/:storedName",(req,res) => {
     const {submitCode, storedName} = req.params
     const {fileDone} = req.body
     
@@ -110,6 +112,29 @@ app.patch("/order/:submitCode/files/:storedName",(req,res) => {
     selectedFile.done = fileDone
 
     res.json(selectedOrder)
+})
+
+app.get("/printFile/:submitCode/files/:storedName",(req,res) => {
+    const {submitCode, storedName} = req.params
+
+    const selectedOrder = orders.find(order => order.shopId === shopId && order.uniqueSubmitCode === submitCode)
+    if(!selectedOrder) return res.status(404).json({error: "order not found"})
+
+    const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
+    if(!selectedFile) return res.status(404).json({error: "file not found"})
+
+    res.setHeader("Content-Type", selectedFile.mimeType)
+
+    res.setHeader(
+        "Content-Disposition",
+        `inline; filename*=UTF-8''${encodeURIComponent(selectedFile.fileName)}`
+    )
+
+    res.sendFile(path.join(uploadsDir, selectedFile.storedName), err => {
+        if (err && !res.headersSent) {
+            res.status(404).json({ error: "file missing on disk" })
+        }
+    })
 })
 
 app.patch("/order/:submitCode", (req,res) => {
