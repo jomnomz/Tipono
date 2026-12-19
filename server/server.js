@@ -3,6 +3,8 @@ import cors from "cors"
 import multer from "multer"
 import path from "path"
 import { randomInt } from "crypto"
+import { saveOrder, getAllOrders, getOrder, codeExists, getShopOrders } from "./storage.js"
+
 
 
 const app = express();
@@ -21,8 +23,6 @@ const port = process.env.PORT || 8080
 
 const upload = multer({dest: "uploads/"})
 const uploadsDir = path.resolve("uploads")
-
-const orders = []
 
 const submitCodeLength = 3;
 const shopId = "shop-test";
@@ -56,7 +56,7 @@ function generateUniqueSubmitCode(shopId){
 
     do {
         uniqueSubmitCode = generateSubmitCode()
-    }while(orders.some( order => order.shopId === shopId && order.uniqueSubmitCode === uniqueSubmitCode))
+    }while(codeExists(shopId, uniqueSubmitCode))
     
     return uniqueSubmitCode
 }
@@ -82,10 +82,7 @@ app.post("/upload", upload.array("files"), (req, res) => {
         createdAt: new Date().toISOString(),
     }    
 
-    orders.push(order)
-
-
-    console.log(orders)
+    saveOrder(order)
 
     res.json({
         orderFileCount: order.files.length,
@@ -104,7 +101,7 @@ app.patch("/fileCheckDone/:orderId/files/:storedName",(req,res) => {
         return res.status(400).json({error: "fileDone must be a boolean"})
     }
 
-    const selectedOrder = orders.find(order => order.shopId === shopId && order.orderId === orderId)
+    const selectedOrder = getOrder(shopId, orderId)
     if(!selectedOrder) return res.status(404).json({error: "order not found"})
 
     const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
@@ -118,7 +115,7 @@ app.patch("/fileCheckDone/:orderId/files/:storedName",(req,res) => {
 app.get("/printFile/:orderId/files/:storedName",(req,res) => {
     const {orderId, storedName} = req.params
 
-    const selectedOrder = orders.find(order => order.shopId === shopId && order.orderId === orderId)
+    const selectedOrder = getOrder(shopId, orderId)
     if(!selectedOrder) return res.status(404).json({error: "order not found"})
 
     const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
@@ -141,7 +138,7 @@ app.get("/printFile/:orderId/files/:storedName",(req,res) => {
 app.get("/downloadFile/:orderId/files/:storedName",(req,res) => {
     const {orderId, storedName} = req.params
 
-    const selectedOrder = orders.find(order => order.shopId === shopId && order.orderId === orderId)
+    const selectedOrder = getOrder(shopId, orderId)
     if(!selectedOrder) return res.status(404).json({error: "order not found"})
 
     const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
@@ -169,7 +166,7 @@ app.patch("/order/:orderId", (req,res) => {
         return res.status(400).json({error: "orderDone must be a boolean"})
     }
 
-    const selectedOrder = orders.find(order => order.shopId === shopId && order.orderId === orderId)
+    const selectedOrder = getOrder(shopId, orderId)
     if(!selectedOrder) return res.status(404).json({error: "order not found"})
 
     selectedOrder.files.forEach((file) => {
@@ -180,7 +177,7 @@ app.patch("/order/:orderId", (req,res) => {
 })
 
 app.get("/orders", (req,res) => {
-    const shopOrders = orders.filter(order => order.shopId === shopId)
+    const shopOrders = getShopOrders(shopId)
     res.json(shopOrders)
 })
 
