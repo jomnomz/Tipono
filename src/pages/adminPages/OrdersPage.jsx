@@ -52,7 +52,7 @@ function OrdersPage() {
     
     async function toggleFileDone(order, file, checked){
         try{
-            const res = await fetch(`${API_URL}/fileCheckDone/${order.uniqueSubmitCode}/files/${file.storedName}`, {
+            const res = await fetch(`${API_URL}/fileCheckDone/${order.orderId}/files/${file.storedName}`, {
                 method: "PATCH",
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({fileDone: checked})
@@ -64,7 +64,7 @@ function OrdersPage() {
 
             setOrder(prevOrder =>
                 prevOrder.map(
-                    order => order.uniqueSubmitCode === updatedOrder.uniqueSubmitCode ? updatedOrder : order 
+                    order => order.orderId === updatedOrder.orderId ? updatedOrder : order 
                 )
             )
         }catch(err){
@@ -73,7 +73,7 @@ function OrdersPage() {
     }
     async function toggleOrderDone(order, checked){
         try{
-            const res = await fetch(`${API_URL}/order/${order.uniqueSubmitCode}`, {
+            const res = await fetch(`${API_URL}/order/${order.orderId}`, {
                 method: "PATCH",
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({orderDone: checked})
@@ -85,7 +85,7 @@ function OrdersPage() {
 
             setOrder(prevOrder =>
                 prevOrder.map(
-                    order => order.uniqueSubmitCode === updatedOrder.uniqueSubmitCode ? updatedOrder : order 
+                    order => order.orderId === updatedOrder.orderId ? updatedOrder : order 
                 )
             )
         }catch(err){
@@ -94,7 +94,7 @@ function OrdersPage() {
     }
 
     async function handlePrint(order, file){
-       const url = `${API_URL}/printFile/${order.uniqueSubmitCode}/files/${file.storedName}`
+       const url = `${API_URL}/printFile/${order.orderId}/files/${file.storedName}`
        window.open(url, "_blank")
     }
 
@@ -107,7 +107,7 @@ function OrdersPage() {
                 items={orders}
                 optionsHidden={false}
                 onQueryChange={setQuery}
-                getKey={(order) => order.uniqueSubmitCode}
+                getKey={(order) => order.orderId}
                 getLabel={(order) => order.uniqueSubmitCode} // not nescessary since option is hidden
                 getSearchText={(order) => `${order.uniqueSubmitCode}, ${order.files.map(file => file.fileName)}`}
                 placeholder="Search for an Order/File..."
@@ -121,7 +121,7 @@ function OrdersPage() {
             {filteredOrders.map(order => (
 
                 <div 
-                    key={order.uniqueSubmitCode}
+                    key={order.orderId}
                     className="mt-5 ml-5 border w-sm p-4"
                 >
                     <div className="text-3xl">{order.uniqueSubmitCode}</div>
@@ -140,7 +140,7 @@ function OrdersPage() {
                                 <Button 
                                     onClick={() => handlePrint(order, file)}
                                 >P</Button>
-                                <Button >D</Button>
+                                <Button>D</Button>
                                 <input 
                                     type="checkbox"
                                     checked={file.done}
@@ -156,8 +156,10 @@ function OrdersPage() {
                         <div key={file.storedName}>
                             <div className="flex justify-evenly"> 
                                 <span className="truncate inline-block w-50">{file.fileName} </span>
-                                <Button >P</Button>
-                                <Button >D</Button>
+                                <Button 
+                                    onClick={() => handlePrint(order, file)}
+                                >P</Button>
+                                <Button>D</Button>
                                 <input 
                                     type="checkbox"
                                     checked={file.done}
@@ -167,6 +169,10 @@ function OrdersPage() {
                         </div>
                     ))}
                     </div>}
+                    <div>
+                        <div>Created At:</div>
+                        <div>{order.createdAt}</div> 
+                    </div>
                 </div>
             ))}
         </div>

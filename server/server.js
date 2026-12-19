@@ -68,8 +68,9 @@ app.post("/upload", upload.array("files"), (req, res) => {
     }
 
     const order = {
-        uniqueSubmitCode: generateUniqueSubmitCode(shopId),
         shopId: shopId,
+        orderId: crypto.randomUUID(),
+        uniqueSubmitCode: generateUniqueSubmitCode(shopId),
         files: req.files.map(file => ({
             fileName: file.originalname,
             storedName: file.filename,
@@ -95,15 +96,15 @@ app.post("/upload", upload.array("files"), (req, res) => {
     })
 })
 
-app.patch("/fileCheckDone/:submitCode/files/:storedName",(req,res) => {
-    const {submitCode, storedName} = req.params
+app.patch("/fileCheckDone/:orderId/files/:storedName",(req,res) => {
+    const {orderId, storedName} = req.params
     const {fileDone} = req.body
     
     if(typeof fileDone !== "boolean"){
         return res.status(400).json({error: "fileDone must be a boolean"})
     }
 
-    const selectedOrder = orders.find(order => order.shopId === shopId && order.uniqueSubmitCode === submitCode)
+    const selectedOrder = orders.find(order => order.shopId === shopId && order.orderId === orderId)
     if(!selectedOrder) return res.status(404).json({error: "order not found"})
 
     const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
@@ -114,10 +115,10 @@ app.patch("/fileCheckDone/:submitCode/files/:storedName",(req,res) => {
     res.json(selectedOrder)
 })
 
-app.get("/printFile/:submitCode/files/:storedName",(req,res) => {
-    const {submitCode, storedName} = req.params
+app.get("/printFile/:orderId/files/:storedName",(req,res) => {
+    const {orderId, storedName} = req.params
 
-    const selectedOrder = orders.find(order => order.shopId === shopId && order.uniqueSubmitCode === submitCode)
+    const selectedOrder = orders.find(order => order.shopId === shopId && order.orderId === orderId)
     if(!selectedOrder) return res.status(404).json({error: "order not found"})
 
     const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
@@ -137,15 +138,15 @@ app.get("/printFile/:submitCode/files/:storedName",(req,res) => {
     })
 })
 
-app.patch("/order/:submitCode", (req,res) => {
-    const {submitCode} = req.params
+app.patch("/order/:orderId", (req,res) => {
+    const {orderId} = req.params
     const {orderDone} = req.body
 
     if(typeof orderDone !== "boolean"){
         return res.status(400).json({error: "orderDone must be a boolean"})
     }
 
-    const selectedOrder = orders.find(order => order.shopId === shopId && order.uniqueSubmitCode === submitCode)
+    const selectedOrder = orders.find(order => order.shopId === shopId && order.orderId === orderId)
     if(!selectedOrder) return res.status(404).json({error: "order not found"})
 
     selectedOrder.files.forEach((file) => {
