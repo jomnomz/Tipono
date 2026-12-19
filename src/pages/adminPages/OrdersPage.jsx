@@ -46,9 +46,9 @@ export default function OrdersPage() {
         return () => clearInterval(interval)
     }, [])
 
-    if(loading) return <div>loading...</div>
-    if(error) return <div>Error: {error}</div>
-    if(orders.length === 0) return <div>No orders yet</div>
+    // if(loading) return <div>loading...</div>
+    // if(error) return <div>Error: {error}</div>
+    // if(orders.length === 0) return <div>No orders yet</div>
 
     
     async function toggleFileDone(order, file, checked){
@@ -136,6 +136,7 @@ export default function OrdersPage() {
             <div>Orders</div>
             
             <AdminNavBar />
+                {error && <div>Error: {error}</div>}
 
             <SearchBox 
                 classname="w-md"
@@ -152,6 +153,9 @@ export default function OrdersPage() {
                 <Button variant={isActiveOrder ? "default" : "outline"} onClick={() => setIsActiveOrder(true)} >Active</Button>
                 <Button variant={isActiveOrder ? "outline" : "default"}  onClick={() => setIsActiveOrder(false)}>Done</Button>
             </div>
+
+            {loading && <div>loading...</div>}
+            {orders.length === 0 && <div>No orders yet</div>}
 
             {filteredOrders.map(order => (
 

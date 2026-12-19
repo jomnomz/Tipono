@@ -8,7 +8,7 @@ export default function FileUploader({
   prevFiles, //renamed from value
   onChange, 
   accept,
-  maxSize = 1000 * 1024 * 1024,
+  maxSize = 500 * 1024 * 1024,
   fileLimitInput = 10,
   className,
 }) {

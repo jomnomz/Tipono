@@ -20,8 +20,16 @@ app.use(cors(corsOptions))
 
 const port = process.env.PORT || 8080
 
+const MAX_FILES = 10
+const MAX_FILE_SIZE_MB = 500
 
-const upload = multer({dest: "uploads/"})
+const upload = multer({
+    dest: "uploads/",
+    limits: {
+        maxFiles: MAX_FILES,
+        maxFileSize: MAX_FILE_SIZE_MB * 1024 * 1024
+    }
+})
 const uploadsDir = path.resolve("uploads")
 
 const submitCodeLength = 3;
@@ -179,6 +187,23 @@ app.patch("/order/:orderId", (req,res) => {
 app.get("/orders", (req,res) => {
     const shopOrders = getShopOrders(shopId)
     res.json(shopOrders)
+})
+
+app.use((err, req, res, next) => {
+    if (err instanceof multer.MulterError) {
+        if (err.code === "LIMIT_FILE_SIZE") {
+            return res.status(400).json({ error: `File too large (max ${MAX_FILE_SIZE_MB} MB each)` })
+        }
+        if (err.code === "LIMIT_FILE_COUNT") {
+            return res.status(400).json({ error: `Too many files (max ${MAX_FILES})` })
+        }
+        if (err.code === "LIMIT_UNEXPECTED_FILE") {
+            return res.status(400).json({ error: "Unexpected file field" })
+        }
+        return res.status(400).json({ error: err.message })
+    }
+    console.error(err)
+    res.status(500).json({ error: "Something went wrong" })
 })
 
 app.listen(port, () => {
