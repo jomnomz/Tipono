@@ -138,6 +138,29 @@ app.get("/printFile/:orderId/files/:storedName",(req,res) => {
     })
 })
 
+app.get("/downloadFile/:orderId/files/:storedName",(req,res) => {
+    const {orderId, storedName} = req.params
+
+    const selectedOrder = orders.find(order => order.shopId === shopId && order.orderId === orderId)
+    if(!selectedOrder) return res.status(404).json({error: "order not found"})
+
+    const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
+    if(!selectedFile) return res.status(404).json({error: "file not found"})
+
+    res.setHeader("Content-Type", selectedFile.mimeType)
+
+    res.setHeader(
+        "Content-Disposition",
+        `attachment; filename*=UTF-8''${encodeURIComponent(selectedFile.fileName)}`
+    )
+
+    res.sendFile(path.join(uploadsDir, selectedFile.storedName), err => {
+        if (err && !res.headersSent) {
+            res.status(404).json({ error: "file missing on disk" })
+        }
+    })
+})
+
 app.patch("/order/:orderId", (req,res) => {
     const {orderId} = req.params
     const {orderDone} = req.body

@@ -94,9 +94,41 @@ export default function OrdersPage() {
         }
     }
 
+    async function handleCopyImage(order,file){
+        try{
+            const url = `${API_URL}/printFile/${order.orderId}/files/${file.storedName}`
+            const res = await fetch(url)
+
+            if(!res.ok) throw new Error(`Server returned: ${res.status}`)
+            
+            let blob = await res.blob()
+
+            if(blob.type !== "image/png") blob = await toPngBlob(blob)
+
+            await navigator.clipboard.write([
+                new ClipboardItem({"image/png" : blob})
+            ])
+        }catch(err){
+            setError(err.message)
+        }
+    }
+
+    async function toPngBlob(blob){
+        const bitmap = await createImageBitmap(blob)
+        const canvas = document.createElement("canvas")
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        canvas.getContext("2d").drawImage(bitmap, 0, 0)
+        return new Promise(resolve => canvas.toBlob(resolve, "image/png"))
+    }
+
     function handlePrint(order, file){
        const url = `${API_URL}/printFile/${order.orderId}/files/${file.storedName}`
        window.open(url, "_blank")
+    }
+    function handleDownload(order, file){
+       const url = `${API_URL}/downloadFile/${order.orderId}/files/${file.storedName}`
+       window.location.href = url
     }
 
     return(
@@ -140,10 +172,18 @@ export default function OrdersPage() {
                         <div key={file.storedName}>
                             <div className="flex justify-evenly"> 
                                 <span className="truncate inline-block w-50">{file.fileName} </span>
-                                <Button 
-                                    onClick={() => handlePrint(order, file)}
-                                >P</Button>
-                                <Button>D</Button>
+
+                                    {file.mimeType.startsWith("image/") ? 
+                                        <Button 
+                                            onClick={() => handleCopyImage(order, file)}
+                                        >C</Button> : 
+                                        <Button 
+                                            onClick={() => handlePrint(order, file)}
+                                        >P</Button>
+                                    }
+                                        <Button 
+                                            onClick={() => handleDownload(order, file)}
+                                        >D</Button>
                                 <input 
                                     type="checkbox"
                                     checked={file.done}
