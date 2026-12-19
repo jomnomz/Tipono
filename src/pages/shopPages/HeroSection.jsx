@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import FileUploader from '@/components/FileUploader.jsx'
 import { Button } from "@/components/ui/button";
+import GuestNavBar from "@/components/NavBars/GuestNavBar.jsx"
 import Modal from "@/components/Modal.jsx"
 
+
 const API_URL = import.meta.env.VITE_API_URL
-function HeroSection() {
+export default function HeroSection() {
 
   const [files, setFiles] = useState([])
 
@@ -56,6 +58,7 @@ function HeroSection() {
   return (
     <>
     <div className="m-5 flex justify-center">
+      <GuestNavBar></GuestNavBar>
         <div className="mt-50">
             <FileUploader 
               prevFiles={files}
@@ -87,5 +90,3 @@ function HeroSection() {
     </>
   )
 }
-
-export default HeroSection

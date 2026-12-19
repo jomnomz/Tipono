@@ -10,7 +10,7 @@ DialogFooter,
 import { cn } from "@/lib/utils";
 
 
-function Modal({
+export default function Modal({
     title,
     description,
     trigger,
@@ -43,5 +43,3 @@ function Modal({
         </Dialog>
     )
 }
-
-export default Modal;

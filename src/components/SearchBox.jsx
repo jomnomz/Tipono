@@ -8,7 +8,7 @@ import {
 }from "@/components/ui/command"
 import {useState} from "react"
 
-function SearchBox({
+export default function SearchBox({
     items = [],
     optionsHidden = true,
     onQueryChange,
@@ -51,5 +51,3 @@ function SearchBox({
         </Command> 
     )
 }
-
-export default SearchBox

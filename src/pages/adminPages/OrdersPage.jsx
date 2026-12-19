@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react'
 import { Button } from "@/components/ui/button";
 import SearchBox from "@/components/SearchBox.jsx"
+import AdminNavBar from "@/components/NavBars/AdminNavBar.jsx"
 import { cn } from "@/lib/utils";
 
 
 const API_URL = import.meta.env.VITE_API_URL
 
-function OrdersPage() {
+export default function OrdersPage() {
     const [orders, setOrder] = useState([])
     const [error, setError] = useState(null)
     const [loading, setLoading] = useState(true)
@@ -93,7 +94,7 @@ function OrdersPage() {
         }
     }
 
-    async function handlePrint(order, file){
+    function handlePrint(order, file){
        const url = `${API_URL}/printFile/${order.orderId}/files/${file.storedName}`
        window.open(url, "_blank")
     }
@@ -101,6 +102,8 @@ function OrdersPage() {
     return(
         <div>
             <div>Orders</div>
+            
+            <AdminNavBar />
 
             <SearchBox 
                 classname="w-md"
@@ -178,5 +181,3 @@ function OrdersPage() {
         </div>
     )
 }
-
-export default OrdersPage

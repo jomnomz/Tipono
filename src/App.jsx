@@ -1,20 +1,22 @@
 import './App.css'
-import { Routes, Route, Link } from 'react-router-dom'
-import HeroSection from './pages/shopPages/HeroSection.jsx'
-import OrdersPage from './pages/adminPages/OrdersPage.jsx'
-import NavBar from "@/components/NavBar.jsx"
-function App() {
+import { Routes, Route } from 'react-router-dom'
+import AuthProvider from "@/context/AuthContext.jsx"
+import AdminRoute from "@/components/AdminRoute.jsx"
+import HeroSection from '@/pages/shopPages/HeroSection.jsx'
+import LoginPage from '@/pages/LoginPage/loginPage.jsx'
+import OrdersPage from '@/pages/adminPages/OrdersPage.jsx'
+export default function App() {
 
   return (
-    <>
-
-    <NavBar></NavBar>
-    <Routes>
-      <Route path="/" element={<HeroSection />} />
-      <Route path="/adminOrders" element={<OrdersPage />} />     
-    </Routes>
-    </>
+    <AuthProvider>
+        <Routes>
+          <Route path="/" element={<LoginPage />} />
+          <Route path="/guest" element={<HeroSection />} />
+          <Route 
+            path="/admin/orders" 
+            element={<AdminRoute><OrdersPage /></AdminRoute> } 
+          />     
+        </Routes>
+    </AuthProvider>
   )
 }
-
-export default App

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useState } from 'react'
 
-function FileUploader({
+export default function FileUploader({
   prevFiles, //renamed from value
   onChange, 
   accept,
@@ -77,5 +77,3 @@ function FileUploader({
     </>
   )
 }
-
-export default FileUploader;
