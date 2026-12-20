@@ -2,14 +2,14 @@ import { useDropzone } from "react-dropzone";
 import { UploadCloud, X} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useState } from 'react'
+import {MAX_VALUES} from "../../server/constants.js"
 
 export default function FileUploader({
   prevFiles, //renamed from value
   onChange, 
   accept,
-  maxSize = 500 * 1024 * 1024,
-  fileLimitInput = 10,
+  maxSize = MAX_VALUES.MAX_FILES * 1024 * 1024,
+  fileLimitInput = MAX_VALUES.MAX_FILE_SIZE_MB,
   className,
 }) {
   const{ getRootProps, getInputProps, isDragActive, fileRejections } = 

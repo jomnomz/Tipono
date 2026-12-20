@@ -2,11 +2,11 @@ import "dotenv/config" // need to be at the top for some reason
 import express from "express"
 import cors from "cors"
 import multer from "multer"
-import path from "path"
 import { randomInt } from "crypto"
 import {BlobServiceClient} from "@azure/storage-blob"
 import fs from "fs/promises"
 import { saveOrder, getAllOrders, getOrder, codeExists, getShopOrders } from "./storage.js"
+import {MAX_VALUES} from "./constants.js"
 
 const app = express();
 
@@ -21,20 +21,16 @@ app.use(cors(corsOptions))
 
 const port = process.env.PORT || 8080
 
-const MAX_FILES = 10
-const MAX_FILE_SIZE_MB = 500
-
 const upload = multer({
     dest: "uploads/",
     limits: {
-        maxFiles: MAX_FILES,
-        fileSize: MAX_FILE_SIZE_MB * 1024 * 1024
+        files: MAX_VALUES.MAX_FILES,
+        fileSize: MAX_VALUES.MAX_FILE_SIZE_MB * 1024 * 1024
     }
 })
-const uploadsDir = path.resolve("uploads")
 
 const submitCodeLength = 3;
-const shopId = "shop-test";
+const shopId = "tipono";
 
 //"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const letters = "ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -234,8 +230,6 @@ app.use((err, req, res, next) => {
     console.error(err)
     res.status(500).json({ error: "Something went wrong" })
 })
-
-// main()
 
 app.listen(port, () => {
     console.log(` server is running at port: ${port}`)
