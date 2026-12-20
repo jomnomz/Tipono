@@ -15,18 +15,6 @@ export default function OrdersPage() {
     const [query, setQuery] = useState("");
     const q = query.trim().toLowerCase();
 
-    const visibleOrders = orders.filter(order => isActiveOrder ? 
-        order.files.some(file => !file.done) : 
-        order.files.every(file => file.done) 
-    )
-
-    const filteredOrders = visibleOrders.filter(
-    (order) =>
-        !q ||
-        order.uniqueSubmitCode.toLowerCase().includes(q) ||
-        order.files.some((file) => file.fileName.toLowerCase().includes(q))
-    );
-
     async function loadOrders() {
         try{
             const res = await fetch(`${API_URL}/orders`)
@@ -46,11 +34,18 @@ export default function OrdersPage() {
         return () => clearInterval(interval)
     }, [])
 
-    // if(loading) return <div>loading...</div>
-    // if(error) return <div>Error: {error}</div>
-    // if(orders.length === 0) return <div>No orders yet</div>
+    const visibleOrders = orders.filter(order => isActiveOrder ? 
+        order.files.some(file => !file.done) : 
+        order.files.every(file => file.done) 
+    )
 
-    
+    const filteredOrders = visibleOrders.filter( 
+    (order) =>
+        !q ||
+        order.uniqueSubmitCode.toLowerCase().includes(q) ||
+        order.files.some((file) => file.fileName.toLowerCase().includes(q))
+    );
+
     async function toggleFileDone(order, file, checked){
         try{
             const res = await fetch(`${API_URL}/fileCheckDone/${order.orderId}/files/${file.storedName}`, {

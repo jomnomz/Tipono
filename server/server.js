@@ -1,11 +1,12 @@
+import "dotenv/config" // need to be at the top for some reason
 import express from "express"
 import cors from "cors"
 import multer from "multer"
 import path from "path"
 import { randomInt } from "crypto"
+import {BlobServiceClient} from "@azure/storage-blob"
+import fs from "fs/promises"
 import { saveOrder, getAllOrders, getOrder, codeExists, getShopOrders } from "./storage.js"
-
-
 
 const app = express();
 
@@ -27,7 +28,7 @@ const upload = multer({
     dest: "uploads/",
     limits: {
         maxFiles: MAX_FILES,
-        maxFileSize: MAX_FILE_SIZE_MB * 1024 * 1024
+        fileSize: MAX_FILE_SIZE_MB * 1024 * 1024
     }
 })
 const uploadsDir = path.resolve("uploads")
@@ -41,6 +42,13 @@ const numbers = "23456789";
 
 const hasLetter = new RegExp(`[${letters}]`)
 const hasNumber = new RegExp(`[${numbers}]`)
+
+const conn = process.env.AZURE_STORAGE_CONNECTION_STRING
+if(!conn) throw new Error(`Missing azure storage connection string in .env`)
+
+const service = BlobServiceClient.fromConnectionString(conn)//means fromConnectionString(conn) = use this key to connect to, BlobServiceClient = azure storage account
+const container = service.getContainerClient("uploads") //points to the container named ("uploads")in the storage account
+await container.createIfNotExists() // create container if it doesnt exist
 
 function generateSubmitCode(){
 
@@ -69,10 +77,24 @@ function generateUniqueSubmitCode(shopId){
     return uniqueSubmitCode
 }
 
-app.post("/upload", upload.array("files"), (req, res) => {
+app.post("/upload", upload.array("files"), async (req, res) => {
 
     if(!req.files || req.files.length === 0){
         return res.status(400).json({error: "No files submitted"})
+    }
+
+    try{
+        await Promise.all(req.files.map(async (file) => {
+            const blob = container.getBlockBlobClient(file.filename)
+            await blob.uploadFile(file.path, {
+                blobHTTPHeaders: {blobContentType: file.mimetype}
+            })
+        }))
+    }catch(err){
+        console.error("Azure upload failed:", err.message)
+        return res.status(500).json({ error: "Upload failed" })
+    }finally{
+        await Promise.all(req.files.map(file => fs.unlink(file.path).catch(() => {})))
     }
 
     const order = {
@@ -120,7 +142,7 @@ app.patch("/fileCheckDone/:orderId/files/:storedName",(req,res) => {
     res.json(selectedOrder)
 })
 
-app.get("/printFile/:orderId/files/:storedName",(req,res) => {
+app.get("/printFile/:orderId/files/:storedName",async (req,res) => {
     const {orderId, storedName} = req.params
 
     const selectedOrder = getOrder(shopId, orderId)
@@ -129,21 +151,24 @@ app.get("/printFile/:orderId/files/:storedName",(req,res) => {
     const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
     if(!selectedFile) return res.status(404).json({error: "file not found"})
 
-    res.setHeader("Content-Type", selectedFile.mimeType)
+    try{
+        const blob = container.getBlockBlobClient(selectedFile.storedName)
+        const download = await blob.download()
 
-    res.setHeader(
-        "Content-Disposition",
-        `inline; filename*=UTF-8''${encodeURIComponent(selectedFile.fileName)}`
-    )
+        res.setHeader("Content-Type", selectedFile.mimeType)
 
-    res.sendFile(path.join(uploadsDir, selectedFile.storedName), err => {
-        if (err && !res.headersSent) {
-            res.status(404).json({ error: "file missing on disk" })
-        }
-    })
+        res.setHeader(
+            "Content-Disposition",
+            `inline; filename*=UTF-8''${encodeURIComponent(selectedFile.fileName)}`
+        )
+
+        download.readableStreamBody.pipe(res)
+    }catch(err){
+        if (!res.headersSent) res.status(404).json({ error: "file missing in storage" })
+    }
 })
 
-app.get("/downloadFile/:orderId/files/:storedName",(req,res) => {
+app.get("/downloadFile/:orderId/files/:storedName",async (req,res) => {
     const {orderId, storedName} = req.params
 
     const selectedOrder = getOrder(shopId, orderId)
@@ -152,18 +177,22 @@ app.get("/downloadFile/:orderId/files/:storedName",(req,res) => {
     const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
     if(!selectedFile) return res.status(404).json({error: "file not found"})
 
-    res.setHeader("Content-Type", selectedFile.mimeType)
+    try{
 
-    res.setHeader(
-        "Content-Disposition",
-        `attachment; filename*=UTF-8''${encodeURIComponent(selectedFile.fileName)}`
-    )
+        const blob = container.getBlockBlobClient(selectedFile.storedName)
+        const download = await blob.download()
 
-    res.sendFile(path.join(uploadsDir, selectedFile.storedName), err => {
-        if (err && !res.headersSent) {
-            res.status(404).json({ error: "file missing on disk" })
-        }
-    })
+        res.setHeader("Content-Type", selectedFile.mimeType)
+
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename*=UTF-8''${encodeURIComponent(selectedFile.fileName)}`
+        )
+
+        download.readableStreamBody.pipe(res)
+    }catch(err){
+        if (!res.headersSent) res.status(404).json({ error: "file missing in storage" })
+    }
 })
 
 app.patch("/order/:orderId", (req,res) => {
@@ -205,6 +234,8 @@ app.use((err, req, res, next) => {
     console.error(err)
     res.status(500).json({ error: "Something went wrong" })
 })
+
+// main()
 
 app.listen(port, () => {
     console.log(` server is running at port: ${port}`)
