@@ -1,12 +1,13 @@
-import "dotenv/config" // need to be at the top for some reason
+import "dotenv/config" // need to be at the top so the variables exist before anything uses them.
 import express from "express"
 import cors from "cors"
 import multer from "multer"
 import { randomInt } from "crypto"
 import {BlobServiceClient} from "@azure/storage-blob"
 import fs from "fs/promises"
-import { saveOrder, getAllOrders, getOrder, codeExists, getShopOrders } from "./storage.js"
 import {MAX_VALUES} from "./constants.js"
+import {createOrder, getShopBySlug, setFileDone, getOrder, getShopOrders, codeExists} from "./storage.js"
+
 
 const app = express();
 
@@ -30,7 +31,6 @@ const upload = multer({
 })
 
 const submitCodeLength = 3;
-const shopId = "tipono";
 
 //"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const letters = "ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -45,6 +45,8 @@ if(!conn) throw new Error(`Missing azure storage connection string in .env`)
 const service = BlobServiceClient.fromConnectionString(conn)//means fromConnectionString(conn) = use this key to connect to, BlobServiceClient = azure storage account
 const container = service.getContainerClient("uploads") //points to the container named ("uploads")in the storage account
 await container.createIfNotExists() // create container if it doesnt exist
+
+
 
 function generateSubmitCode(){
 
@@ -63,85 +65,122 @@ function generateSubmitCode(){
     return submitCode;
 }
 
-function generateUniqueSubmitCode(shopId){
+async function generateUniqueSubmitCode(shopId){
     let uniqueSubmitCode
 
     do {
         uniqueSubmitCode = generateSubmitCode()
-    }while(codeExists(shopId, uniqueSubmitCode))
+    }while(await codeExists(shopId, uniqueSubmitCode))
     
     return uniqueSubmitCode
 }
 
-app.post("/upload", upload.array("files"), async (req, res) => {
+app.get("/shops/:slug", async (req,res) => {
+
+    try{
+        const {slug} = req.params
+        const shop = await getShopBySlug(slug)
+        if (!shop) return res.status(404).json({ error: "Shop not found" })
+        res.json(shop)
+    }catch (err) {
+        console.error(err)
+        res.status(500).json({ error: "Server error" })
+    }
+})
+
+app.post("/upload/:slug", upload.array("files"), async (req, res) => {
 
     if(!req.files || req.files.length === 0){
         return res.status(400).json({error: "No files submitted"})
     }
 
     try{
+        const {slug} = req.params
+        const shop = await getShopBySlug(slug)
+
+        if(!shop) {
+            return res.status(403).json({error: "Shop not found"})
+        }
+        if(shop.status !== 'active') {
+            return res.status(403).json({error: "Shop is not active"})
+        }
+
+        const shopId = shop.shop_id
+
+
         await Promise.all(req.files.map(async (file) => {
             const blob = container.getBlockBlobClient(file.filename)
             await blob.uploadFile(file.path, {
                 blobHTTPHeaders: {blobContentType: file.mimetype}
             })
         }))
+
+        const order = await createOrder({
+            shopId,
+            uniqueSubmitCode: generateUniqueSubmitCode(shopId),
+            files: req.files.map(file => ({
+                fileName: file.originalname,
+                storedName: file.filename,
+                mimeType: file.mimetype,
+                size: file.size, 
+                done: false
+            })), 
+
+            createdAt: new Date().toISOString(),
+        })    
+
+        res.json(order) 
     }catch(err){
-        console.error("Azure upload failed:", err.message)
+        console.error("Upload failed:", err.message)
         return res.status(500).json({ error: "Upload failed" })
     }finally{
         await Promise.all(req.files.map(file => fs.unlink(file.path).catch(() => {})))
     }
 
-    const order = {
-        shopId: shopId,
-        orderId: crypto.randomUUID(),
-        uniqueSubmitCode: generateUniqueSubmitCode(shopId),
-        files: req.files.map(file => ({
-            fileName: file.originalname,
-            storedName: file.filename,
-            mimeType: file.mimetype,
-            size: file.size, 
-            done: false
-        })), 
-
-        createdAt: new Date().toISOString(),
-    }    
-
-    saveOrder(order)
-
     res.json({
-        orderFileCount: order.files.length,
-        orderFilenames: order.files.map(file => file.fileName),
+        orderFileCount: req.files.length,
+        orderFilenames: req.files.map(file => file.fileName),
         uniqueSubmitCode: order.uniqueSubmitCode,
         shopId: order.shopId,
         createdAt: order.createdAt
     })
 })
 
-app.patch("/fileCheckDone/:orderId/files/:storedName",(req,res) => {
-    const {orderId, storedName} = req.params
+app.get("/orders",async (req,res) => {
+    const shopOrders = await getShopOrders(shopId)
+    res.json(shopOrders)
+})
+
+app.patch("/shops/:slug/fileCheckDone/:orderId/files/:storedName",async(req,res) => {
+    const {slug, orderId, storedName} = req.params
     const {fileDone} = req.body
-    
+
     if(typeof fileDone !== "boolean"){
         return res.status(400).json({error: "fileDone must be a boolean"})
     }
 
-    const selectedOrder = getOrder(shopId, orderId)
-    if(!selectedOrder) return res.status(404).json({error: "order not found"})
+    try{
+        const shop = await getShopBySlug(slug)
+        if (!shop) return res.status(404).json({ error: "Shop not found" })
+        const shopId = shop.shop_id
 
-    const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
-    if(!selectedFile) return res.status(404).json({error: "file not found"})
+        const order = await setFileDone(shopId, orderId, storedName, fileDone)
+        if (!order) return res.status(404).json({ error: "Order or file not found" });
 
-    selectedFile.done = fileDone
-
-    res.json(selectedOrder)
+        res.json(order)
+    }catch(err){
+        console.error("updating done state failed:", err.message)
+        return res.status(500).json({ error: "updating done state failed" })        
+    }
 })
 
-app.get("/printFile/:orderId/files/:storedName",async (req,res) => {
-    const {orderId, storedName} = req.params
+app.get("/shops/:slug/printFile/:orderId/files/:storedName",async (req,res) => {
+    const {slug, orderId, storedName} = req.params
 
-    const selectedOrder = getOrder(shopId, orderId)
+    const shop = getShopById(slug)
+    const shopId = shop.shop_id
+
+    const selectedOrder = await getOrder(shopId, orderId)
     if(!selectedOrder) return res.status(404).json({error: "order not found"})
 
     const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
@@ -207,11 +246,6 @@ app.patch("/order/:orderId", (req,res) => {
     })
 
     res.json(selectedOrder)
-})
-
-app.get("/orders", (req,res) => {
-    const shopOrders = getShopOrders(shopId)
-    res.json(shopOrders)
 })
 
 app.use((err, req, res, next) => {
