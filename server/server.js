@@ -6,7 +6,8 @@ import { randomInt } from "crypto"
 import {BlobServiceClient} from "@azure/storage-blob"
 import fs from "fs/promises"
 import {MAX_VALUES} from "./constants.js"
-import {createOrder, getShopBySlug, setFileDone, getOrder, getShopOrders, codeExists} from "./storage.js"
+import {createOrder, getShopBySlug, setFileDone, getShopOrders,getFile, codeExists, setOrderDone, getAccount} from "./storage.js"
+
 
 
 const app = express();
@@ -117,7 +118,7 @@ app.post("/upload/:slug", upload.array("files"), async (req, res) => {
 
         const order = await createOrder({
             shopId,
-            uniqueSubmitCode: generateUniqueSubmitCode(shopId),
+            uniqueSubmitCode: await generateUniqueSubmitCode(shopId),
             files: req.files.map(file => ({
                 fileName: file.originalname,
                 storedName: file.filename,
@@ -125,8 +126,6 @@ app.post("/upload/:slug", upload.array("files"), async (req, res) => {
                 size: file.size, 
                 done: false
             })), 
-
-            createdAt: new Date().toISOString(),
         })    
 
         res.json(order) 
@@ -136,19 +135,30 @@ app.post("/upload/:slug", upload.array("files"), async (req, res) => {
     }finally{
         await Promise.all(req.files.map(file => fs.unlink(file.path).catch(() => {})))
     }
-
-    res.json({
-        orderFileCount: req.files.length,
-        orderFilenames: req.files.map(file => file.fileName),
-        uniqueSubmitCode: order.uniqueSubmitCode,
-        shopId: order.shopId,
-        createdAt: order.createdAt
-    })
 })
 
-app.get("/orders",async (req,res) => {
+app.get("/shops/:slug/orders",async (req,res) => {
+    const { slug } = req.params
+    const shop = await getShopBySlug(slug)
+    if (!shop) return res.status(404).json({ error: "Shop not found" })
+    const shopId = shop.shop_id
+
     const shopOrders = await getShopOrders(shopId)
     res.json(shopOrders)
+})
+
+app.get("/account/:email",async (req,res) => {
+
+    try{
+        const { email } = req.params
+        const account = await getAccount(email)
+        if (!account) return res.status(404).json({ error: "account not found" })
+
+        res.json(account)
+    }catch(err){
+        console.error(err);
+        res.status(500).json({ error: "Failed to load account" });  
+    }
 })
 
 app.patch("/shops/:slug/fileCheckDone/:orderId/files/:storedName",async(req,res) => {
@@ -174,78 +184,80 @@ app.patch("/shops/:slug/fileCheckDone/:orderId/files/:storedName",async(req,res)
     }
 })
 
-app.get("/shops/:slug/printFile/:orderId/files/:storedName",async (req,res) => {
-    const {slug, orderId, storedName} = req.params
-
-    const shop = getShopById(slug)
-    const shopId = shop.shop_id
-
-    const selectedOrder = await getOrder(shopId, orderId)
-    if(!selectedOrder) return res.status(404).json({error: "order not found"})
-
-    const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
-    if(!selectedFile) return res.status(404).json({error: "file not found"})
-
-    try{
-        const blob = container.getBlockBlobClient(selectedFile.storedName)
-        const download = await blob.download()
-
-        res.setHeader("Content-Type", selectedFile.mimeType)
-
-        res.setHeader(
-            "Content-Disposition",
-            `inline; filename*=UTF-8''${encodeURIComponent(selectedFile.fileName)}`
-        )
-
-        download.readableStreamBody.pipe(res)
-    }catch(err){
-        if (!res.headersSent) res.status(404).json({ error: "file missing in storage" })
-    }
-})
-
-app.get("/downloadFile/:orderId/files/:storedName",async (req,res) => {
-    const {orderId, storedName} = req.params
-
-    const selectedOrder = getOrder(shopId, orderId)
-    if(!selectedOrder) return res.status(404).json({error: "order not found"})
-
-    const selectedFile = selectedOrder.files.find(file => file.storedName === storedName)
-    if(!selectedFile) return res.status(404).json({error: "file not found"})
-
-    try{
-
-        const blob = container.getBlockBlobClient(selectedFile.storedName)
-        const download = await blob.download()
-
-        res.setHeader("Content-Type", selectedFile.mimeType)
-
-        res.setHeader(
-            "Content-Disposition",
-            `attachment; filename*=UTF-8''${encodeURIComponent(selectedFile.fileName)}`
-        )
-
-        download.readableStreamBody.pipe(res)
-    }catch(err){
-        if (!res.headersSent) res.status(404).json({ error: "file missing in storage" })
-    }
-})
-
-app.patch("/order/:orderId", (req,res) => {
-    const {orderId} = req.params
+app.patch("/shops/:slug/orderCheckDone/:orderId",async (req,res) => {
+    const {slug, orderId} = req.params
     const {orderDone} = req.body
 
     if(typeof orderDone !== "boolean"){
         return res.status(400).json({error: "orderDone must be a boolean"})
     }
 
-    const selectedOrder = getOrder(shopId, orderId)
-    if(!selectedOrder) return res.status(404).json({error: "order not found"})
+    try{
+        const shop = await getShopBySlug(slug)
+        if (!shop) return res.status(404).json({ error: "Shop not found" })
+        const shopId = shop.shop_id
 
-    selectedOrder.files.forEach((file) => {
-        file.done = orderDone
-    })
+        const order = await setOrderDone(shopId, orderId, orderDone)
+        if (!order) return res.status(404).json({ error: "Order or files not found" });
 
-    res.json(selectedOrder)
+        res.json(order)
+    }catch(err){
+        console.error("updating done state failed:", err.message)
+        return res.status(500).json({ error: "updating done state failed" })    
+    }
+})
+
+app.get("/shops/:slug/printFile/:orderId/files/:storedName",async (req,res) => {
+    const {slug, orderId, storedName} = req.params
+
+    try{
+        const shop = await getShopBySlug(slug)
+        const shopId = shop.shop_id
+
+        const file = await getFile(shopId, orderId, storedName)
+        if (!file) return res.status(404).json({ error: "file not found" });
+
+        const blob = container.getBlockBlobClient(file.blob_name)
+        const download = await blob.download()
+
+        res.setHeader("Content-Type", file.mime_type)
+
+        res.setHeader(
+            "Content-Disposition",
+            `inline; filename*=UTF-8''${encodeURIComponent(file.file_name)}`
+        )
+
+        download.readableStreamBody.pipe(res)
+    }catch(err){
+        if (!res.headersSent) res.status(404).json({ error: "file missing in storage" })
+    }
+})
+
+app.get("/shops/:slug/downloadFile/:orderId/files/:storedName",async (req,res) => {
+    const {slug, orderId, storedName} = req.params
+
+    try{
+
+        const shop = await getShopBySlug(slug)
+        const shopId = shop.shop_id
+
+        const file = await getFile(shopId, orderId, storedName)
+        if (!file) return res.status(404).json({ error: "file not found" });
+
+        const blob = container.getBlockBlobClient(file.blob_name)
+        const download = await blob.download()
+
+        res.setHeader("Content-Type", file.mime_type)
+
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename*=UTF-8''${encodeURIComponent(file.file_name)}`
+        )
+
+        download.readableStreamBody.pipe(res)
+    }catch(err){
+        if (!res.headersSent) res.status(404).json({ error: "file missing in storage" })
+    }
 })
 
 app.use((err, req, res, next) => {

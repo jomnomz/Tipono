@@ -1,5 +1,6 @@
 import "dotenv/config" // need to be at the top so the variables exist before anything uses them.
 import pg from 'pg';
+import {toOrder, toAccount} from "./helpers.js"
 
 const {Pool} = pg
 
@@ -7,8 +8,6 @@ const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
     ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
 })
-
-const client = await pool.connect()
 
 export async function getShopBySlug(slug){
     const {rows} = await pool.query('SELECT * FROM shops WHERE slug = $1 AND status =$2', [slug, "active"])
@@ -20,7 +19,25 @@ export async function codeExists(shopId, uniqueSubmitCode) { //check if submitco
     return rows[0] || null
 }
 
-export async function createOrder({shopId, submitCode, files}){
+export async function getOrder(shopId, orderId) {
+  const { rows } = await pool.query(
+    'SELECT * FROM orders WHERE shop_id = $1 AND order_id = $2',
+    [shopId, orderId]
+  );
+  const order = rows[0];
+  if (!order) return null;
+
+  const { rows: files } = await pool.query(
+    'SELECT * FROM order_files WHERE order_id = $1 ORDER BY id',
+    [order.order_id]
+  );
+
+  return toOrder(order, files);
+}
+
+
+export async function createOrder({shopId, uniqueSubmitCode, files}){
+    const client = await pool.connect()
 
     try{
         await client.query('BEGIN')
@@ -29,7 +46,7 @@ export async function createOrder({shopId, submitCode, files}){
             `INSERT INTO orders(shop_id, submit_code)
             VALUES($1,$2)
             RETURNING order_id,shop_id,submit_code,created_at`,
-            [shopId, submitCode]
+            [shopId, uniqueSubmitCode]
         )
 
         const order = rows[0] // rows is a array of objects not an object
@@ -43,7 +60,7 @@ export async function createOrder({shopId, submitCode, files}){
         }
 
         await client.query('COMMIT')
-        return order
+        return toOrder(order, [])
     }catch(err){
         await client.query('ROLLBACK')
         throw err
@@ -53,53 +70,80 @@ export async function createOrder({shopId, submitCode, files}){
 }
 
 export async function getShopOrders(shopId) { //gets all orders for aspecific shop
-    const {rows} = await pool.query('SELECT * FROM orders WHERE shop_id = $1', [shopId])
-    return rows[0] || null
+    const {rows: orders} = await pool.query('SELECT * FROM orders WHERE shop_id = $1 ORDER BY created_at', [shopId])
+    if (orders.length === 0) return [];
+
+    const orderIds = orders.map(order => order.order_id);
+    const { rows: files } = await pool.query(
+        'SELECT * FROM order_files WHERE order_id = ANY($1::uuid[]) ORDER BY id',
+        [orderIds]
+    );
+
+    return orders.map(order =>
+        toOrder(order, files.filter(f => f.order_id === order.order_id))
+    );
 }
 
 export async function setFileDone(shopId,orderId, storedName, fileDone){
-    const {rows} = await pool.query('SELECT * FROM orders WHERE shop_id = $1 AND order_id = $2 ORDER BY created_at', [shopId, orderId] )
+    const {rows} = await pool.query('SELECT * FROM orders WHERE shop_id = $1 AND order_id = $2', [shopId, orderId] )
     // gets the specific order with order id and shop id
     //gotten from the frontend and passed in the server route where this funcytion will eb used
     const order = rows[0] 
 
     if(!order)return null
 
-    const {rows: done} = await pool.query(
+    const {rows: updated} = await pool.query(
         'UPDATE order_files SET done = $3 WHERE order_id = $1 AND blob_name = $2 RETURNING id',
         [order.order_id, storedName, fileDone]
     );
 
-    if(done.length === 0) return null
+    if (updated.length === 0) return null;
 
-    return order
+    return await getOrder(shopId, orderId)
+
 }
-export async function setOrderDone(shopId,orderId, storedName, fileDone){
-    const {rows} = await pool.query('SELECT * FROM orders WHERE shop_id = $1 AND order_id = $2 ORDER BY created_at', [shopId, orderId] )
-    // gets the specific order with order id and shop id
-    //gotten from the frontend and passed in the server route where this funcytion will eb used
+export async function setOrderDone(shopId,orderId, orderDone){
+    const {rows} = await pool.query('SELECT * FROM orders WHERE shop_id = $1 AND order_id = $2', [shopId, orderId] )
     const order = rows[0] 
 
     if(!order)return null
 
-    const {rows: done} = await pool.query(
-        'UPDATE order_files SET done = $3 WHERE order_id = $1 AND blob_name = $2 RETURNING id',
-        [order.order_id, storedName, fileDone]
+    await pool.query(
+        'UPDATE order_files SET done = $2 WHERE order_id = $1',
+        [order.order_id, orderDone]
     );
 
-    if(done.length === 0) return null
-
-    return order
+    return await getOrder(shopId, orderId)
 }
 
+export async function getFile(shopId, orderId, storedName){
+    const {rows} = await pool.query('SELECT * FROM orders WHERE shop_id = $1 AND order_id = $2', [shopId, orderId] )
+    const order = rows[0] 
+    
+    if(!order)return null
 
+    const {rows: file} = await pool.query(
+        'SELECT * FROM order_files WHERE order_id = $1 AND blob_name = $2', 
+        [order.order_id, storedName] 
+    )
 
-// export function codeExists(shopId, uniqueSubmitCode) { //check if submitcode already exist
-//     return orders.some( order => order.shopId === shopId && order.uniqueSubmitCode === uniqueSubmitCode)
-// }
-// export function getShopOrders(shopId) { //gets all orders for aspecific shop
-//    return orders.filter(order => order.shopId === shopId) 
-// }
+    return file[0] || null 
+}
+
+export async function getAccount(email) {
+  const { rows } = await pool.query(
+    `SELECT accounts.*, shops.slug AS shop_slug
+    FROM accounts
+    JOIN shops ON shops.shop_id = accounts.shop_id
+    WHERE accounts.email = $1`,
+    [email]
+  );
+  const account = rows[0];
+  if (!account) return null;
+
+  return toAccount(account);
+}
+
 
 
 

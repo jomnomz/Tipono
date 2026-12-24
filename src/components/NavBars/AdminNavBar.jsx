@@ -9,7 +9,7 @@ export default function GuestNavBar(){
     const navigate = useNavigate()
     const handleLogout = () => {
         logout()
-        navigate("/")
+        navigate("/login")
     }
     return(
         <>

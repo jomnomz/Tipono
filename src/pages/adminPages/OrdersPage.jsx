@@ -3,11 +3,13 @@ import { Button } from "@/components/ui/button";
 import SearchBox from "@/components/SearchBox.jsx"
 import AdminNavBar from "@/components/NavBars/AdminNavBar.jsx"
 import { cn } from "@/lib/utils";
+import { useParams } from 'react-router-dom'
 
 
 const API_URL = import.meta.env.VITE_API_URL
 
 export default function OrdersPage() {
+    const {slug} = useParams()
     const [orders, setOrder] = useState([])
     const [error, setError] = useState(null)
     const [loading, setLoading] = useState(true)
@@ -17,12 +19,12 @@ export default function OrdersPage() {
 
     async function loadOrders() {
         try{
-            const res = await fetch(`${API_URL}/orders`)
+            const res = await fetch(`${API_URL}/shops/${slug}/orders`)
             if(!res.ok) throw new Error(`Server Returned: ${res.status}`)
             setOrder(await res.json())
             setError(null)
         }catch(err){
-            setError(err.message)
+            setError(err.message) 
         } finally {
             setLoading(false)
         }
@@ -48,7 +50,7 @@ export default function OrdersPage() {
 
     async function toggleFileDone(order, file, checked){
         try{
-            const res = await fetch(`${API_URL}/fileCheckDone/${order.orderId}/files/${file.storedName}`, {
+            const res = await fetch(`${API_URL}/shops/${slug}/fileCheckDone/${order.orderId}/files/${file.storedName}`, {
                 method: "PATCH",
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({fileDone: checked})
@@ -69,7 +71,7 @@ export default function OrdersPage() {
     }
     async function toggleOrderDone(order, checked){
         try{
-            const res = await fetch(`${API_URL}/order/${order.orderId}`, {
+            const res = await fetch(`${API_URL}/shops/${slug}/orderCheckDone/${order.orderId}`, {
                 method: "PATCH",
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({orderDone: checked})
@@ -91,7 +93,7 @@ export default function OrdersPage() {
 
     async function handleCopyImage(order,file){
         try{
-            const url = `${API_URL}/printFile/${order.orderId}/files/${file.storedName}`
+            const url = `${API_URL}/shops/${slug}/printFile/${order.orderId}/files/${file.storedName}`
             const res = await fetch(url)
 
             if(!res.ok) throw new Error(`Server returned: ${res.status}`)
@@ -118,11 +120,11 @@ export default function OrdersPage() {
     }
 
     function handlePrint(order, file){
-       const url = `${API_URL}/printFile/${order.orderId}/files/${file.storedName}`
+       const url = `${API_URL}/shops/${slug}/printFile/${order.orderId}/files/${file.storedName}`
        window.open(url, "_blank")
     }
     function handleDownload(order, file){
-       const url = `${API_URL}/downloadFile/${order.orderId}/files/${file.storedName}`
+       const url = `${API_URL}/shops/${slug}/downloadFile/${order.orderId}/files/${file.storedName}`
        window.location.href = url
     }
 
@@ -131,7 +133,8 @@ export default function OrdersPage() {
             <div>Orders</div>
             
             <AdminNavBar />
-                {error && <div>Error: {error}</div>}
+
+            {error && <div>Error: {error}</div>}
 
             <SearchBox 
                 classname="w-md"

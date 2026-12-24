@@ -12,9 +12,9 @@ export default function App() {
     <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/shopName" element={<HeroSection />} />
+          <Route path="/:slug" element={<HeroSection />} />
           <Route 
-            path="/admin/orders" 
+            path="/:slug/admin/orders" 
             element={<AdminRoute><OrdersPage /></AdminRoute> } 
           />     
         </Routes>

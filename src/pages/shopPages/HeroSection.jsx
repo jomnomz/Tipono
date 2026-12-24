@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import FileUploader from '@/components/FileUploader.jsx'
 import { Button } from "@/components/ui/button";
 import GuestNavBar from "@/components/NavBars/GuestNavBar.jsx"
@@ -66,7 +66,7 @@ export default function HeroSection() {
 
     async function loadShop(){
       try{  
-        const res = await fetch(`${API_URL}/shops/:slug`)
+        const res = await fetch(`${API_URL}/shops/${slug}`)
         if(res.status === 404) return setStatus('notFound')
         if(!res.ok) throw new Error(`error: ${res.status}`)
         setShop(await res.json())

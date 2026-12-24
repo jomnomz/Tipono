@@ -2,12 +2,12 @@ import {createContext, useContext, useState} from "react"
 
 const AuthContext = createContext()
 export default function AuthProvider({children}){
-    const [user, setUser] = useState({role: "guest"})
-    const loginAsAdmin = () => setUser({role: "admin"})
-    const logout = () => setUser({role: "guest"})
+    const [auth, setAuth] = useState(false)
+    const loginValid = () => setAuth(true)
+    const logout = () => setAuth(false)
 
     return(
-        <AuthContext.Provider value={{user, loginAsAdmin, logout}}>
+        <AuthContext.Provider value={{auth, loginValid, logout}}>
             {children}
         </AuthContext.Provider>
     )
