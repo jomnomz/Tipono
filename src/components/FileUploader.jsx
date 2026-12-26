@@ -8,8 +8,8 @@ export default function FileUploader({
   prevFiles, //renamed from value
   onChange, 
   accept,
-  maxSize = MAX_VALUES.MAX_FILES * 1024 * 1024,
-  fileLimitInput = MAX_VALUES.MAX_FILE_SIZE_MB,
+  maxSize = MAX_VALUES.MAX_FILE_SIZE_MB * 1024 * 1024,
+  fileLimitInput = MAX_VALUES.MAX_FILES,
   className,
 }) {
   const{ getRootProps, getInputProps, isDragActive, fileRejections } = 
@@ -23,7 +23,7 @@ export default function FileUploader({
 
       const isDuplicateFile = (acceptedFile) => //renamed from file
         prevFiles.some(
-          (prevFile) => 
+          (prevFile) =>   
             prevFile.name === acceptedFile.name &&
             prevFile.size === acceptedFile.size &&
             prevFile.lastModified === acceptedFile.lastModified 
@@ -48,7 +48,7 @@ export default function FileUploader({
               <input {...getInputProps()}/>  
               <UploadCloud className="w-sm h-10 mb-2"></UploadCloud>
               <p> {isDragActive? "Drop it here" : "Drag and Drop files or click to browse"} </p>
-              <p>Max {Math.round(maxSize / 1024 /1024)} MB each, up to {fileLimitInput}files</p>
+              <p>Max {Math.round(maxSize / 1024 /1024)} MB each, up to {fileLimitInput} files</p>
           </div>
 
           {fileRejections.map(({file, errors}, filendex) => (

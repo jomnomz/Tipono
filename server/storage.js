@@ -39,7 +39,7 @@ export async function getOrder(shopId, orderId) {
 }
 
 
-export async function createOrder({shopId, uniqueSubmitCode, files}){
+export async function createOrder({shop, uniqueSubmitCode, files}){
     const client = await pool.connect()
 
     try{
@@ -49,7 +49,7 @@ export async function createOrder({shopId, uniqueSubmitCode, files}){
             `INSERT INTO orders(shop_id, submit_code)
             VALUES($1,$2)
             RETURNING order_id,shop_id,submit_code,created_at`,
-            [shopId, uniqueSubmitCode]
+            [shop.shopId, uniqueSubmitCode]
         )
 
         const order = rows[0] // rows is a array of objects not an object
@@ -61,6 +61,18 @@ export async function createOrder({shopId, uniqueSubmitCode, files}){
                 [order.order_id,file.fileName, file.storedName, file.mimeType, file.size]
             )
         }
+
+        const totalBytesUploaded = files.reduce((sum, file) => sum + file.size, 0)
+
+        await client.query(
+            `INSERT INTO usage_daily (shop_id, day, orders_count, files_count, bytes_uploaded)
+            VALUES ($1, (now() AT TIME ZONE $4)::date, 1, $2, $3)
+            ON CONFLICT (shop_id, day) DO UPDATE SET
+                orders_count   = usage_daily.orders_count + 1,
+                files_count    = usage_daily.files_count + EXCLUDED.files_count,
+                bytes_uploaded = usage_daily.bytes_uploaded + EXCLUDED.bytes_uploaded`,
+            [shop.shopId, files.length, totalBytesUploaded, shop.timezone]
+        )
 
         await client.query('COMMIT')
         return toOrder(order, [])

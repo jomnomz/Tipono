@@ -106,8 +106,6 @@ app.post("/upload/:slug", upload.array("files"), async (req, res) => {
             return res.status(403).json({error: "Shop is not active"})
         }
 
-        const shopId = shop.shopId
-
 
         await Promise.all(req.files.map(async (file) => {
             const blob = container.getBlockBlobClient(file.filename)
@@ -117,8 +115,8 @@ app.post("/upload/:slug", upload.array("files"), async (req, res) => {
         }))
 
         const order = await createOrder({
-            shopId,
-            uniqueSubmitCode: await generateUniqueSubmitCode(shopId),
+            shop, // will be converted into shopid
+            uniqueSubmitCode: await generateUniqueSubmitCode(shop.shopId),
             files: req.files.map(file => ({
                 fileName: file.originalname,
                 storedName: file.filename,
