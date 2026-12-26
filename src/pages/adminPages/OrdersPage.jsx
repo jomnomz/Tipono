@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Button } from "@/components/ui/button";
 import SearchBox from "@/components/SearchBox.jsx"
-import AdminNavBar from "@/components/NavBars/AdminNavBar.jsx"
-import { cn } from "@/lib/utils";
+import AdminNavBar from "@/components/navbars/AdminNavBar.jsx"
 import { useParams } from 'react-router-dom'
 
 

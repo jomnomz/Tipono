@@ -11,7 +11,7 @@ export default function LoginPage(){
 
     const navigate = useNavigate()
 
-     const {loginValid} = useAuth()
+    const {loginAccount} = useAuth()
 
     const [email, setEmail] = useState("")
     const [error, setError] = useState("");
@@ -21,15 +21,13 @@ export default function LoginPage(){
         setError("");
 
         try{
-            const res = await fetch(`${API_URL}/account/${email}`)
+            const res = await fetch(`${API_URL}/account/${encodeURIComponent(email.trim())}`)
             if(!res.ok) throw new Error(`Server Returned: ${res.status}`)
             const account = await res.json()
 
-            loginValid()
+            loginAccount(account)
 
-            const slug = account.shopSlug
-
-            navigate(`/${slug}/admin/orders`)
+            navigate(`/${account.shopSlug}/admin/orders`)
         }catch(err){
             setError(err.message)
         }
@@ -38,9 +36,9 @@ export default function LoginPage(){
     
     return(
         <div>
-            <form onSubmit={handleLogin}>
-                <Input value={email} onChange={(e) => setEmail(e.target.value)}></Input>
-                <Button type="submit">Log in As Admin</Button>
+            <form className="w-xs border p-5 flex flex-col gap-3 rounded" onSubmit={handleLogin}>
+                <Input value={email} onChange={(e) => setEmail(e.target.value)} placeHolder="email"></Input>
+                <Button className="w-full" disabled={!email.trim()} type="submit">Log in</Button>
                 {error && <div>{error}</div>}
             </form>
         </div>

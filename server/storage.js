@@ -1,6 +1,6 @@
 import "dotenv/config" // need to be at the top so the variables exist before anything uses them.
 import pg from 'pg';
-import {toOrder, toAccount} from "./helpers.js"
+import {toFile, toOrder, toAccount, toShop} from "./helpers.js"
 
 const {Pool} = pg
 
@@ -11,7 +11,10 @@ const pool = new Pool({
 
 export async function getShopBySlug(slug){
     const {rows} = await pool.query('SELECT * FROM shops WHERE slug = $1 AND status =$2', [slug, "active"])
-    return rows[0] || null
+    const shop = rows[0]
+    if(!shop) return null
+
+    return toShop(shop);
 }
 
 export async function codeExists(shopId, uniqueSubmitCode) { //check if submitcode already exist
@@ -122,17 +125,20 @@ export async function getFile(shopId, orderId, storedName){
     
     if(!order)return null
 
-    const {rows: file} = await pool.query(
+    const {rows: files} = await pool.query(
         'SELECT * FROM order_files WHERE order_id = $1 AND blob_name = $2', 
         [order.order_id, storedName] 
     )
 
-    return file[0] || null 
+    const file = files[0]
+    if(!file) return null
+
+    return toFile(file);
 }
 
 export async function getAccount(email) {
   const { rows } = await pool.query(
-    `SELECT accounts.*, shops.slug AS shop_slug
+    `SELECT accounts.*, shops.slug AS shop_slug, shops.shop_name
     FROM accounts
     JOIN shops ON shops.shop_id = accounts.shop_id
     WHERE accounts.email = $1`,

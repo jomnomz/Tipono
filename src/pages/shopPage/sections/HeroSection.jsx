@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import FileUploader from '@/components/FileUploader.jsx'
 import { Button } from "@/components/ui/button";
-import GuestNavBar from "@/components/NavBars/GuestNavBar.jsx"
 import Modal from "@/components/Modal.jsx"
 import { useParams } from 'react-router-dom'
 
@@ -18,9 +17,6 @@ export default function HeroSection() {
   const [uploading, setUploading] = useState(false)
 
   const {slug} = useParams()
-
-  const [status, setStatus] = useState('loading')
-  const [shop, setShop] = useState(null)
 
   const handleUpload = async () => {
 
@@ -60,34 +56,10 @@ export default function HeroSection() {
       setUploading(false)
     }
   }
-  
-  useEffect(() => {
-    setStatus('loading')
-
-    async function loadShop(){
-      try{  
-        const res = await fetch(`${API_URL}/shops/${slug}`)
-        if(res.status === 404) return setStatus('notFound')
-        if(!res.ok) throw new Error(`error: ${res.status}`)
-        setShop(await res.json())
-        setStatus('found')
-      }catch(err){
-        console.error('could not load shop:', err)
-        setStatus('error')
-      }
-    }
-
-    loadShop()
-  }, [slug])
-
-  if (status === 'loading') return <div>Loading...</div>
-  if (status === 'notFound') return <div>Shop doesn't exist</div>
-  if (status === 'error') return <div>Something went wrong, please try again</div>
 
   return (
     <>
       <div className="m-5 flex justify-center">
-        <GuestNavBar></GuestNavBar>
           <div className="mt-50">
               <FileUploader 
                 prevFiles={files}

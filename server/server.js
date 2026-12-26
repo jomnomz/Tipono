@@ -13,7 +13,7 @@ import {createOrder, getShopBySlug, setFileDone, getShopOrders,getFile, codeExis
 const app = express();
 
 const corsOptions = {
-    origin: ["http://localhost:5175"],
+    origin: ["http://localhost:5173"],
     methods: ["GET","POST","PATCH"]
 }
 
@@ -106,7 +106,7 @@ app.post("/upload/:slug", upload.array("files"), async (req, res) => {
             return res.status(403).json({error: "Shop is not active"})
         }
 
-        const shopId = shop.shop_id
+        const shopId = shop.shopId
 
 
         await Promise.all(req.files.map(async (file) => {
@@ -141,7 +141,7 @@ app.get("/shops/:slug/orders",async (req,res) => {
     const { slug } = req.params
     const shop = await getShopBySlug(slug)
     if (!shop) return res.status(404).json({ error: "Shop not found" })
-    const shopId = shop.shop_id
+    const shopId = shop.shopId
 
     const shopOrders = await getShopOrders(shopId)
     res.json(shopOrders)
@@ -172,7 +172,7 @@ app.patch("/shops/:slug/fileCheckDone/:orderId/files/:storedName",async(req,res)
     try{
         const shop = await getShopBySlug(slug)
         if (!shop) return res.status(404).json({ error: "Shop not found" })
-        const shopId = shop.shop_id
+        const shopId = shop.shopId
 
         const order = await setFileDone(shopId, orderId, storedName, fileDone)
         if (!order) return res.status(404).json({ error: "Order or file not found" });
@@ -195,7 +195,7 @@ app.patch("/shops/:slug/orderCheckDone/:orderId",async (req,res) => {
     try{
         const shop = await getShopBySlug(slug)
         if (!shop) return res.status(404).json({ error: "Shop not found" })
-        const shopId = shop.shop_id
+        const shopId = shop.shopId
 
         const order = await setOrderDone(shopId, orderId, orderDone)
         if (!order) return res.status(404).json({ error: "Order or files not found" });
@@ -212,19 +212,19 @@ app.get("/shops/:slug/printFile/:orderId/files/:storedName",async (req,res) => {
 
     try{
         const shop = await getShopBySlug(slug)
-        const shopId = shop.shop_id
+        const shopId = shop.shopId
 
         const file = await getFile(shopId, orderId, storedName)
         if (!file) return res.status(404).json({ error: "file not found" });
 
-        const blob = container.getBlockBlobClient(file.blob_name)
+        const blob = container.getBlockBlobClient(file.storedName)
         const download = await blob.download()
 
-        res.setHeader("Content-Type", file.mime_type)
+        res.setHeader("Content-Type", file.mimeType)
 
         res.setHeader(
             "Content-Disposition",
-            `inline; filename*=UTF-8''${encodeURIComponent(file.file_name)}`
+            `inline; filename*=UTF-8''${encodeURIComponent(file.fileName)}`
         )
 
         download.readableStreamBody.pipe(res)
@@ -239,19 +239,19 @@ app.get("/shops/:slug/downloadFile/:orderId/files/:storedName",async (req,res) =
     try{
 
         const shop = await getShopBySlug(slug)
-        const shopId = shop.shop_id
+        const shopId = shop.shopId
 
         const file = await getFile(shopId, orderId, storedName)
         if (!file) return res.status(404).json({ error: "file not found" });
 
-        const blob = container.getBlockBlobClient(file.blob_name)
+        const blob = container.getBlockBlobClient(file.storedName)
         const download = await blob.download()
 
-        res.setHeader("Content-Type", file.mime_type)
+        res.setHeader("Content-Type", file.mimeType)
 
         res.setHeader(
             "Content-Disposition",
-            `attachment; filename*=UTF-8''${encodeURIComponent(file.file_name)}`
+            `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`
         )
 
         download.readableStreamBody.pipe(res)
